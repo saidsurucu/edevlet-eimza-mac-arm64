@@ -158,6 +158,15 @@ patch_jar() {  # $1 = jar yolu
 		|| { rm -rf "$work"; die "patcher derlenemedi."; }
 	"$jph/bin/java" -cp "$JAVASSIST_JAR:$work" PreallocPatch "$jar" "$work/out" \
 		|| { rm -rf "$work"; die "patch çalışmadı."; }
+	# Yeni e-Devlet jar'ları (Ekim 2026+) düzeltmeleri zaten içeriyor: patcher hiçbir şey
+	# yazmaz, out/ oluşmaz. Bu durumda jar'a dokunma (Türksat imzası korunur) ve devam et.
+	if [ -z "$(find "$work/out" -name '*.class' 2>/dev/null | head -1)" ]; then
+		rm -rf "$work"
+		"$jph/bin/javap" -p -classpath "$jar" "$PATCH_VERIFY_FQCN" 2>/dev/null | grep -q "$PATCH_METHOD" \
+			|| die "patcher .class üretmedi ve $PATCH_METHOD jar'da yok."
+		c_ok "jar düzeltmeleri zaten içeriyor; patch gerekmedi (Türksat imzası korundu)"
+		return 0
+	fi
 	# patcher'ın yazdığı tüm patchli .class'ları (PKCS11 arayüzü + impl) jar'a yaz
 	local rel found=0
 	while IFS= read -r rel; do
